@@ -166,6 +166,38 @@ impl JacByllmPluginConfig.get_config_schema -> dict[str, any] {
                         "description": "Model to use for the summarisation call (empty = use the same model as the active ReAct loop)"
                     }
                 }
+            },
+            "routing": {
+                "type": "dict",
+                "default": {},
+                "description": "Task-aware model routing and validation cascade configuration",
+                "nested": {
+                    "enabled": {
+                        "type": "bool",
+                        "default": False,
+                        "description": "Enable task-aware model routing for default by llm() calls"
+                    },
+                    "strategy": {
+                        "type": "string",
+                        "default": "dynamic_fallback",
+                        "description": "Routing strategy: fixed_small, fixed_medium, fixed_large, static, dynamic, dynamic_fallback"
+                    },
+                    "small_model": {
+                        "type": "string",
+                        "default": "gpt-4o-mini",
+                        "description": "Model identifier for small tier"
+                    },
+                    "medium_model": {
+                        "type": "string",
+                        "default": "gpt-4o-mini",
+                        "description": "Model identifier for medium tier"
+                    },
+                    "large_model": {
+                        "type": "string",
+                        "default": "gpt-4o",
+                        "description": "Model identifier for large tier"
+                    }
+                }
             }
         }
     };

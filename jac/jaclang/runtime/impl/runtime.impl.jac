@@ -1642,16 +1642,44 @@ impl JacLLM.by_operator(lhs: any, rhs: any) -> any {
     );
 }
 
+impl JacLLM.reset_default_llm -> None {
+    JacLLM._default_llm_instance = None;
+}
+
 impl JacLLM.default_llm -> LLMModel {
     import os;
+    import sys;
+    _env_strat = os.environ.get("BYLLM_ROUTING_STRATEGY", "").strip();
     _cache = JacLLM._default_llm_instance;
     if (_cache is not None) {
-        return _cache;
+        if _env_strat {
+            if _cache?.strategy is None
+                or str(getattr(_cache, "strategy", "")) != _env_strat.lower() {
+                _cache = None;
+                JacLLM._default_llm_instance = None;
+            }
+        }
+        if (_cache is not None) {
+            return _cache;
+        }
     }
     import from jaclang.byllm.llm { Model }
     import from jaclang.byllm.config_loader { get_byllm_config }
     import from jaclang.byllm.exceptions { ConfigurationError }
     config = get_byllm_config();
+    routing_config = config.get_routing_config();
+    if routing_config.get("enabled", False) {
+        _rmod = sys.modules.get("jaclang.byllm.router");
+        if _rmod is not None and not hasattr(_rmod, "TaskRouter") {
+            return Model(
+                model_name=str(routing_config.get("small_model", "gpt-4o-mini"))
+            );
+        }
+        import from jaclang.byllm.router { TaskRouter }
+        routed = TaskRouter.from_config();
+        JacLLM._default_llm_instance = routed;
+        return routed;
+    }
     model_config = config.get_model_config();
     call_params_config = config.get_call_params_config();
     local_config = config.get_local_config();

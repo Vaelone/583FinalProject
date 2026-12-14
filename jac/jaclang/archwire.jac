@@ -118,6 +118,7 @@ graph import {
         runtime.runtime.JacLLM.get_mtir { MTIR },
     ]
     type byllm.mtir ++> runtime.runtime { MTRuntime }
+    byllm.router --> runtime.runtime.JacLLM.default_llm { TaskRouter }
     byllm.telemetry --> scale.admin.llm_telemetry.JacAPIServerLLMTelemetry.register_llm_telemetry_endpoints {
         register_agent_callback
     }
@@ -2448,6 +2449,7 @@ graph import {
         | compiler.frontend.codeinfo { SharedNativeEngine }
     runtime.object_interop ++> [
         byllm.llm._mock_jsonable
+            | byllm.profiler
             | byllm.visit_routing
             | data.contracts
             | data.schema_rules
@@ -2672,6 +2674,7 @@ graph import {
     ]
     runtime.semantic ++> [
         byllm.mtir { ClassInfo, FunctionInfo, Info, MethodInfo },
+        byllm.profiler { ClassInfo, EnumInfo, FunctionInfo, TypeForm, type_to_str },
         byllm.schema {
             ClassInfo,
             EnumInfo,
@@ -3658,6 +3661,7 @@ graph import byllm {
     _optdeps.litellm ++> [
         exceptions { when_litellm_loaded },
         llm { _disable_debugging, litellm, when_litellm_loaded },
+        router { litellm },
         types { LiteLLMMessage },
     ]
     _optdeps.loguru ++> llm | visit_routing { logger }
@@ -3665,9 +3669,9 @@ graph import byllm {
     _optdeps.pillow ++> types { PILImageCls, open_image }
     _optdeps.pydantic ++> [
         llm { TypeAdapter, from_json },
-        schema | types { TypeAdapter },
+        router | schema | types { TypeAdapter },
     ]
-    config_loader ++> llm | mtir { get_byllm_config }
+    config_loader ++> llm | mtir | router { get_byllm_config }
     deadline ++> llm | mtir { CallDeadline }
     exceptions ++> [
         deadline { LLMTimeout },
@@ -3699,12 +3703,21 @@ graph import byllm {
         },
         mcp { McpError },
         mtir { ConfigurationError, OutputConversionError },
+        router {
+            ByLLMError,
+            ConfigurationError,
+            EmptyReplyError,
+            FinishToolError,
+            OutputConversionError,
+            OutputTruncatedError
+        },
         schema { ConfigurationError },
         systemone { OutputConversionError },
         types { ByLLMError, FinishToolError },
     ]
     llm ++> [
         lib { MockLLM, MockSystemOne, Model, ModelPool, SystemOneModel },
+        router { BaseLLM, Model },
         visit_routing { BaseLLM },
     ]
     local_runtime ++> [
@@ -3735,14 +3748,39 @@ graph import byllm {
         lib { MTIR, MTRuntime },
         llm | systemone | visit_routing.route_visit { MTRuntime },
     ]
-    type mtir ++> telemetry { MTRuntime }
+    type mtir ++> profiler | router | telemetry { MTRuntime }
     parallel ++> [
         lib { dispatch_batch, mark_serialize },
         llm { _PARALLEL_TOOL_HINT, _index_by_identity, dispatch_batch },
     ]
+    profiler ++> [
+        lib {
+            InputStructure,
+            ReturnTypeKind,
+            SchemaComplexity,
+            TaskCategory,
+            TaskProfile,
+            profile_operation
+        },
+        router { TaskCategory, TaskProfile, profile_operation },
+    ]
+    router ++> lib {
+        ModelTier,
+        RoutingConfig,
+        RoutingDecision,
+        RoutingStrategy,
+        RoutingThresholds,
+        SemanticValidationError,
+        TaskRouter,
+        ValidationResult,
+        ValidationStatus,
+        register_task_validator,
+        unregister_task_validator
+    }
     schema ++> [
         llm { inject_schema_hint, type_display_name },
         mtir { json_to_instance, type_display_name, type_to_schema },
+        profiler | router { type_display_name },
         types { _type_to_schema, tool_to_schema, type_display_name },
     ]
     systemone ++> [
@@ -3764,9 +3802,17 @@ graph import byllm {
     ]
     telemetry ++> [
         lib {
+            AttemptTelemetry,
+            RoutingTelemetryRecord,
+            TelemetryCollector,
+            clear_routing_telemetry,
             current_tool_call_id,
+            export_routing_telemetry,
+            get_routing_telemetry,
             register_agent_callback,
             register_llm_call_hook,
+            routing_telemetry_summary,
+            set_routing_telemetry_export_path,
             unregister_llm_call_hook
         },
         llm {
@@ -3776,6 +3822,14 @@ graph import byllm {
             _notify_llm_call
         },
         parallel { _current_tool_call_id },
+        router {
+            AttemptTelemetry,
+            RoutingTelemetryRecord,
+            _current_invocation_id,
+            _emit_agent_telemetry,
+            _record_routing_telemetry,
+            set_routing_telemetry_export_path
+        },
     ]
     tool_protocol ++> llm {
         coerce_message_dict,
@@ -3830,6 +3884,7 @@ graph import byllm {
             image_resp_kind
         },
         parallel { ToolCallResultMsg, normalize_tool_result },
+        profiler { as_media_list, image_resp_kind },
         systemone.build_state { as_media_list },
         systemone.lower { image_resp_kind },
         visit_routing.route_visit { Message, MessageRole },

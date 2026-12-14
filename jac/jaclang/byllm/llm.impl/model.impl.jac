@@ -116,11 +116,15 @@ impl Model.invoke(mt_run: MTRuntime) -> any {
     import types as _types_mod;
 
     self._call_deadline(mt_run);
-    _parent = _current_invocation_id.get(None);
-    _invocation_id = str(uuid.uuid4());
-    setattr(mt_run, "_parent_invocation_id", _parent);
-    setattr(mt_run, "_invocation_id", _invocation_id);
-    _ctx_token = _current_invocation_id.set(_invocation_id);
+    suppress_tel = bool(getattr(mt_run, "_suppress_agent_telemetry", False));
+    _ctx_token: any = None;
+    if not suppress_tel {
+        _parent = _current_invocation_id.get(None);
+        _invocation_id = str(uuid.uuid4());
+        setattr(mt_run, "_parent_invocation_id", _parent);
+        setattr(mt_run, "_invocation_id", _invocation_id);
+        _ctx_token = _current_invocation_id.set(_invocation_id);
+    }
     _start = time.time();
 
     try {
@@ -135,25 +139,36 @@ impl Model.invoke(mt_run: MTRuntime) -> any {
         }
 
         if isinstance(result, _types_mod.GeneratorType) {
-            _current_invocation_id.reset(_ctx_token);
+            if _ctx_token is not None {
+                _current_invocation_id.reset(_ctx_token);
+            }
+            if suppress_tel {
+                return result;
+            }
             return _stream_with_telemetry(result, mt_run, self.model_name, _start);
         }
 
-        _emit_agent_telemetry(
-            mt_run,
-            result,
-            self.model_name,
-            (time.time() - _start) * 1000,
-            "success",
-            None
-        );
-        _current_invocation_id.reset(_ctx_token);
+        if not suppress_tel {
+            _emit_agent_telemetry(
+                mt_run,
+                result,
+                self.model_name,
+                (time.time() - _start) * 1000,
+                "success",
+                None
+            );
+            _current_invocation_id.reset(_ctx_token);
+        }
         return result;
     } except Exception as e {
-        _emit_agent_telemetry(
-            mt_run, None, self.model_name, (time.time() - _start) * 1000, "error", e
-        );
-        _current_invocation_id.reset(_ctx_token);
+        if not suppress_tel {
+            _emit_agent_telemetry(
+                mt_run, None, self.model_name, (time.time() - _start) * 1000, "error", e
+            );
+            if _ctx_token is not None {
+                _current_invocation_id.reset(_ctx_token);
+            }
+        }
         raise;
     }
 }
@@ -176,10 +191,14 @@ impl Model.ainvoke(mt_run: MTRuntime) -> object {
         self._mock_delegate or self._local_delegate or self._so1_delegate
     );
 
-    _parent = _current_invocation_id.get(None);
-    mt_run._parent_invocation_id = _parent;
-    mt_run._invocation_id = str(uuid.uuid4());
-    _ctx_token = _current_invocation_id.set(mt_run._invocation_id);
+    suppress_tel = bool(getattr(mt_run, "_suppress_agent_telemetry", False));
+    _ctx_token: any = None;
+    if not suppress_tel {
+        _parent = _current_invocation_id.get(None);
+        mt_run._parent_invocation_id = _parent;
+        mt_run._invocation_id = str(uuid.uuid4());
+        _ctx_token = _current_invocation_id.set(mt_run._invocation_id);
+    }
     _start = time.time();
 
     try {
@@ -188,25 +207,36 @@ impl Model.ainvoke(mt_run: MTRuntime) -> object {
             else await super.ainvoke(mt_run);
 
         if isinstance(result, _types_mod.AsyncGeneratorType) {
-            _current_invocation_id.reset(_ctx_token);
+            if _ctx_token is not None {
+                _current_invocation_id.reset(_ctx_token);
+            }
+            if suppress_tel {
+                return result;
+            }
             return _astream_with_telemetry(result, mt_run, self.model_name, _start);
         }
 
-        _emit_agent_telemetry(
-            mt_run,
-            result,
-            self.model_name,
-            (time.time() - _start) * 1000,
-            "success",
-            None
-        );
-        _current_invocation_id.reset(_ctx_token);
+        if not suppress_tel {
+            _emit_agent_telemetry(
+                mt_run,
+                result,
+                self.model_name,
+                (time.time() - _start) * 1000,
+                "success",
+                None
+            );
+            _current_invocation_id.reset(_ctx_token);
+        }
         return result;
     } except Exception as e {
-        _emit_agent_telemetry(
-            mt_run, None, self.model_name, (time.time() - _start) * 1000, "error", e
-        );
-        _current_invocation_id.reset(_ctx_token);
+        if not suppress_tel {
+            _emit_agent_telemetry(
+                mt_run, None, self.model_name, (time.time() - _start) * 1000, "error", e
+            );
+            if _ctx_token is not None {
+                _current_invocation_id.reset(_ctx_token);
+            }
+        }
         raise;
     }
 }

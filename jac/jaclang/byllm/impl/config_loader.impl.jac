@@ -46,6 +46,24 @@ impl JacByllmConfig.get_default_config(self: JacByllmConfig) -> dict[str, any] {
             'n_threads': 0,
             'verbose': False,
             'auto_download': False
+        },
+        'routing': {
+            'enabled': False,
+            'strategy': 'dynamic_fallback',
+            'small_model': 'gpt-4o-mini',
+            'medium_model': 'gpt-4o-mini',
+            'large_model': 'gpt-4o',
+            'small_max_score': 0.40,
+            'medium_max_score': 0.70,
+            'medium_token_threshold': 500,
+            'large_token_threshold': 2000,
+            'complex_schema_depth': 3,
+            'complex_schema_fields': 8,
+            'max_fallback_attempts': 2,
+            'per_tier_retries': 0,
+            'fallback_on_provider_error': True,
+            'raise_on_semantic_failure': True,
+            'telemetry_path': ''
         }
     };
 }
@@ -195,6 +213,42 @@ impl JacByllmConfig.get_local_config(self: JacByllmConfig) -> dict[str, any] {
         'n_threads': int(local_cfg.get('n_threads', 0)),
         'verbose': bool(local_cfg.get('verbose', False)),
         'auto_download': bool(local_cfg.get('auto_download', False))
+    };
+}
+
+impl JacByllmConfig.get_routing_config(self: JacByllmConfig) -> dict[str, any] {
+    import os;
+    config = self.load();
+    r = config.get('routing', {});
+    env_strategy = os.environ.get('BYLLM_ROUTING_STRATEGY', '').strip();
+    env_enabled = os.environ.get('BYLLM_ROUTING_ENABLED', '').strip().lower();
+    enabled = bool(r.get('enabled', False))
+        or bool(env_strategy)
+        or env_enabled in ('1', 'true', 'yes');
+    return {
+        'enabled': enabled,
+        'strategy': env_strategy or str(r.get('strategy', 'dynamic_fallback')),
+        'small_model': os.environ.get('BYLLM_SMALL_MODEL', '').strip()
+            or str(r.get('small_model', 'gpt-4o-mini')),
+        'medium_model': os.environ.get('BYLLM_MEDIUM_MODEL', '').strip()
+            or str(r.get('medium_model', 'gpt-4o-mini')),
+        'large_model': os.environ.get('BYLLM_LARGE_MODEL', '').strip()
+            or str(r.get('large_model', 'gpt-4o')),
+        'small_max_score': float(r.get('small_max_score', 0.40)),
+        'medium_max_score': float(r.get('medium_max_score', 0.70)),
+        'medium_token_threshold': int(r.get('medium_token_threshold', 500)),
+        'large_token_threshold': int(r.get('large_token_threshold', 2000)),
+        'complex_schema_depth': int(r.get('complex_schema_depth', 3)),
+        'complex_schema_fields': int(r.get('complex_schema_fields', 8)),
+        'max_fallback_attempts': int(r.get('max_fallback_attempts', 2)),
+        'per_tier_retries': int(r.get('per_tier_retries', 0)),
+        'fallback_on_provider_error': bool(r.get('fallback_on_provider_error', True)),
+        'raise_on_semantic_failure': bool(r.get('raise_on_semantic_failure', True)),
+        'telemetry_path': os.environ.get('BYLLM_TELEMETRY_PATH', '').strip()
+            or str(r.get('telemetry_path', '')),
+        'model_costs': dict(r.get('model_costs', {}))
+            if isinstance(r.get('model_costs'), dict)
+            else {}
     };
 }
 

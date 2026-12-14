@@ -1,0 +1,15 @@
+# Example configuration for task-aware model routing.
+# Credentials must be supplied via environment variables (e.g. OPENAI_API_KEY).
+
+[byllm.routing]
+enabled = true
+strategy = "dynamic_fallback"
+small_model = "gpt-4o-mini"
+medium_model = "gpt-4o-mini"
+large_model = "gpt-4o"
+small_max_score = 0.40
+medium_max_score = 0.70
+medium_token_threshold = 500
+large_token_threshold = 2000
+max_fallback_attempts = 2
+per_tier_retries = 0
