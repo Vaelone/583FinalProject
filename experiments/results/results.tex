@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Strategy & N & Accuracy & Mean ms & P95 ms & Tokens & Cost (USD) & Cost reduction & Accuracy $\Delta$ (pp) \\
+\midrule
+Small & 72 & 88.9\% & 669.9 & 918.9 & 11,195 & 0.002021 & 94.1\% & -8.3 \\
+Medium & 72 & 93.1\% & 809.6 & 1342.3 & 11,308 & 0.005571 & 83.7\% & -4.2 \\
+Large & 72 & 97.2\% & 677.7 & 963.1 & 11,253 & 0.034267 & 0.0\% & +0.0 \\
+Static & 72 & 95.8\% & 698.8 & 1028.9 & 11,205 & 0.007719 & 77.5\% & -1.4 \\
+Dynamic & 72 & 95.8\% & 720.2 & 1025.4 & 11,201 & 0.007717 & 77.5\% & -1.4 \\
+Dynamic + fallback & 72 & 95.8\% & 765.9 & 1077.8 & 11,183 & 0.007706 & 77.5\% & -1.4 \\
+\bottomrule
+\end{tabular}

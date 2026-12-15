@@ -61,7 +61,21 @@ demo/
 *.bak
 *.dat
 *.dir
+
+# Local credentials and environment overrides
 .env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.staging
+.env.test
+/.envrc
+/.netrc
+/.git-credentials
+/.aws/credentials
+credentials.local.json
+secrets.local.json
 
 # Zig build artifacts. jac/.gitignore covers the in-tree binary build under jac/,
 # but `jac run` invoking the native backend emits a .zig-cache/ at the *repo

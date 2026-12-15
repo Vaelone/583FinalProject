@@ -2,6 +2,8 @@ def _apply_litellm_config(module: any);
 
 def _configure_litellm;
 
+def _sync_litellm_completion(model: Model, params: dict[str, any]) -> object;
+
 
 impl Model.postinit -> None {
     so1_key = self.api_key;
@@ -279,6 +281,9 @@ impl Model._raise_mapped_provider_error(e: Exception) -> None {
 }
 
 impl Model.model_call_image(params: dict[str, any]) -> dict[str, any] {
+    if os.environ.get("BYLLM_BENCH_LEDGER") {
+        raise ValueError("Benchmark guard does not support image dispatch");
+    }
     if self.proxy or self.http_client {
         raise ConfigurationError(
             "Image generation goes through litellm; the proxy and http_client "
@@ -297,6 +302,9 @@ impl Model.model_call_image(params: dict[str, any]) -> dict[str, any] {
 
 impl Model.model_call_no_stream(params: dict[str, any]) -> dict[str, any] {
     response: object;
+    if os.environ.get("BYLLM_BENCH_LEDGER") and (self.http_client or self.proxy) {
+        raise ValueError("Benchmark guard requires LiteLLM transport");
+    }
     try {
         if self.http_client {
             response = self.model_call_http(
@@ -316,22 +324,14 @@ impl Model.model_call_no_stream(params: dict[str, any]) -> dict[str, any] {
             sent = _forced_output_params(params);
             started = time.monotonic();
             try {
-                response = litellm.completion(
-                    api_key=self.api_key or None,
-                    api_base=self.api_base or None,
-                    num_retries=0,
-                    **sent
-                );
+                response = _sync_litellm_completion(self, sent);
             } except Exception as rejected {
                 if sent is not params or not _forced_tool_rejected(rejected) {
                     raise;
                 }
                 _NO_FORCED_TOOL_MODELS.add(str(params.get("model", "")));
-                response = litellm.completion(
-                    api_key=self.api_key or None,
-                    api_base=self.api_base or None,
-                    num_retries=0,
-                    **_fallback_params(params, started)
+                response = _sync_litellm_completion(
+                    self, _fallback_params(params, started)
                 );
             }
         }
@@ -342,6 +342,9 @@ impl Model.model_call_no_stream(params: dict[str, any]) -> dict[str, any] {
 }
 
 impl Model.model_call_with_stream(params: dict[str, any]) -> Iterable[object] {
+    if os.environ.get("BYLLM_BENCH_LEDGER") {
+        raise ValueError("Benchmark guard does not support streaming");
+    }
     params["stream_options"] = (params.get("stream_options") or {})
         | {"include_usage": True};
     try {
@@ -386,6 +389,9 @@ impl Model.model_call_http(
 }
 
 impl Model.model_call_no_stream_async(params: dict[str, any]) -> dict[str, any] {
+    if os.environ.get("BYLLM_BENCH_LEDGER") {
+        raise ValueError("Benchmark guard does not support async dispatch");
+    }
     response: object;
     try {
         if self.http_client {
@@ -438,6 +444,9 @@ impl Model.model_call_no_stream_async(params: dict[str, any]) -> dict[str, any] 
 impl Model.model_call_with_stream_async(
     params: dict[str, any]
 ) -> AsyncIterator[object] {
+    if os.environ.get("BYLLM_BENCH_LEDGER") {
+        raise ValueError("Benchmark guard does not support async streaming");
+    }
     response: object;
     params["stream_options"] = (params.get("stream_options") or {})
         | {"include_usage": True};
@@ -628,4 +637,32 @@ impl _body_without_timeout(payload: dict[str, any]) -> dict[str, any] {
         for (k, v) in payload.items()
         if k != "timeout"
     };
+}
+
+impl _sync_litellm_completion(model: Model, params: dict[str, any]) -> object {
+    ledger_path = os.environ.get("BYLLM_BENCH_LEDGER");
+    if not ledger_path {
+        return litellm.completion(
+            api_key=model.api_key or None,
+            api_base=model.api_base or None,
+            num_retries=0,
+            **params
+        );
+    }
+    guard: any = __import__("experiments.dispatch_guard", fromlist=["guarded_call"]);
+    if litellm.model_fallbacks is not None {
+        raise ValueError("Benchmark guard requires LiteLLM fallbacks to be disabled");
+    }
+    ledger = guard.Ledger(ledger_path);
+    return guard.guarded_call(
+        litellm.completion,
+        ledger,
+        os.environ.get("BYLLM_BENCH_OPERATION", "operation"),
+        params
+            | {
+                "api_key": model.api_key or None,
+                "api_base": model.api_base or None,
+                "num_retries": 0
+            }
+    );
 }

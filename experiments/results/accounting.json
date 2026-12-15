@@ -1,0 +1,10 @@
+{
+  "new_priced_usd": 0.07215235,
+  "new_reconciled_usd": 0.07235,
+  "uncertain_held_usd": 0.019508,
+  "prior_headroom_usd": 1.0,
+  "known_prior_smoke_usd": 0.0031932,
+  "cap_usd": 10.0,
+  "ledger_dispatches": 494,
+  "ledger_reconciled": 493
+}

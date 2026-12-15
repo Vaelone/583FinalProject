@@ -1,0 +1,4 @@
+*.lock
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal

@@ -1,10 +1,11 @@
 import types;
 
-glob HAS_OPENAI: bool = is_installed("openai");
+glob HAS_OPENAI: bool = is_installed("openai"),
+     openai: any = None;
 
 with entry {
     if HAS_OPENAI {
-        openai: any = DeferredModule("openai");
+        openai = DeferredModule("openai");
     } else {
         class _OpenAIUnavailable(Exception) {}
         class _OpenAIAuthError(_OpenAIUnavailable) {}
