@@ -57,6 +57,68 @@ What you get:
 
 It's time to show and stop telling. See all of those features running in one single codebase next.
 
+## CSE 583 project: setup, build, and run
+
+This checkout includes a task-aware model router and a six-strategy evaluation in
+[`experiments/`](experiments/README.md). Run the commands below from the checkout root.
+
+### Set up and reproduce saved results
+
+Required: **Python 3.9-3.12**, `venv`, and `pip`. The analysis dependencies are pinned
+in [`experiments/requirements.txt`](experiments/requirements.txt): NumPy 1.26.0 and
+Matplotlib 3.8.0. No Jac build or API key is needed to analyze the saved evaluation.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r experiments/requirements.txt
+python experiments/analyze.py
+```
+
+This regenerates the report, CSV tables, and PNG/PDF figures in
+[`experiments/results/`](experiments/results/) from the saved data in
+`experiments/live/verified/` and the shared budget ledger `experiments/live/budget.sqlite`.
+
+### Build the modified Jac runtime
+
+To run the router and collect new results, build Jac from this checkout. Required:
+**Zig 0.16.0** on `PATH`, a POSIX shell, `make`, Perl, a system C++ compiler
+(`g++` on Linux or Apple `clang++` on macOS), and network access to download the
+pinned build inputs. On macOS, install Xcode Command Line Tools; on Windows, use
+WSL. Jac bundles its own Python 3.14 runtime, separate from the analysis environment.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
+development environment and [`jac/launcher/README.md`](jac/launcher/README.md#build)
+for build details.
+
+```bash
+zig version                         # must print 0.16.0
+(cd jac && zig build fetch-llvm && zig build -Ddev)
+export PATH="$PWD/jac/zig-out/bin:$PATH"
+export JAC_CACHE_HOME=/tmp/cse583-jac-cache
+jac --version
+jac install 'litellm==1.102.4' 'openai==2.54.0' 'pillow==13.0.0' 'httpx==0.29.0' 'loguru==0.7.3' --global
+```
+
+The executable is `jac/zig-out/bin/jac`. This development build uses the compiler
+source in this checkout, so keep the checkout in place.
+
+### Run a fresh evaluation
+
+New model calls require `OPENAI_API_KEY` in the calling environment and funded
+access to the OpenAI models listed in [`experiments/provider_bounds.md`](experiments/provider_bounds.md).
+With the analysis environment activated and the built `jac` on `PATH`:
+
+```bash
+python experiments/run_evaluation.py --directory experiments/live/reproduction --per-category 12
+python experiments/analyze.py --directory experiments/live/reproduction --output experiments/results-reproduction
+```
+
+Choose a new result directory for a new evaluation; repeating the same command
+resumes its saved phases. Fresh runs make paid API requests and share the existing
+budget ledger, so previous dispatches still count toward its cap. The
+[`experiment README`](experiments/README.md) covers dataset generation, tests,
+individual phases, scoring, and budget accounting.
+
 ## Try Jac in 30 seconds
 
 Install the self-contained `jac` binary. No Python, pip, Node, or C toolchain required:
